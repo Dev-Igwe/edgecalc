@@ -25,8 +25,8 @@ const CURRENCIES = [
 ];
 
 const DEFAULT_CRYPTO_USD = { BTC: 90000, ETH: 3200, SOL: 190, BNB: 680, XRP: 2.1 };
-const LOG_KEY = 'edgecalc_v12_trades';
-const CACHE_KEY = 'edgecalc_v12_rates';
+const LOG_KEY = 'edgecalc_v13_trades';
+const CACHE_KEY = 'edgecalc_v13_rates';
 const COOKIE_NAME = 'edgecalc_pref';
 
 let activeTab = 'forex';
@@ -47,7 +47,7 @@ function getCookiePref() {
 }
 
 function populateSelects() {
-  const opts = CURRENCIES.map(c => `<option value="${c.code}">${c.code} (${c.tier})</option>`).join('');
+  const opts = CURRENCIES.map(c => `<option value="${c.code}">${c.code}</option>`).join('');
   $('displayCurrency').innerHTML = opts;
   $('fxFrom').innerHTML = opts;
   $('fxTo').innerHTML = opts;
@@ -58,8 +58,8 @@ function populateSelects() {
 
 function setTab(tab) {
   activeTab = tab;
-  const active = 'py-2.5 text-[11px] font-mono uppercase bg-white text-black font-bold';
-  const idle = 'py-2.5 text-[11px] font-mono uppercase text-neutral-400 hover:text-white';
+  const active = 'py-1.5 text-[10px] font-mono uppercase bg-white text-black font-bold';
+  const idle = 'py-1.5 text-[10px] font-mono uppercase text-neutral-400 hover:text-white';
   $('tabForex').className = tab === 'forex' ? active : idle;
   $('tabCrypto').className = tab === 'crypto' ? active : idle;
   $('tabFx').className = tab === 'fx' ? active : idle;
@@ -75,11 +75,11 @@ function setTab(tab) {
 function setSide(next) {
   side = next;
   $('sideLong').className = next === 'long'
-    ? 'py-1.5 text-[11px] font-mono uppercase bg-accent text-black font-bold'
-    : 'py-1.5 text-[11px] font-mono uppercase text-neutral-400';
+    ? 'py-1 text-[10px] font-mono uppercase bg-accent text-black font-bold'
+    : 'py-1 text-[10px] font-mono uppercase text-neutral-400';
   $('sideShort').className = next === 'short'
-    ? 'py-1.5 text-[11px] font-mono uppercase bg-red-500 text-black font-bold'
-    : 'py-1.5 text-[11px] font-mono uppercase text-neutral-400';
+    ? 'py-1 text-[10px] font-mono uppercase bg-red-500 text-black font-bold'
+    : 'py-1 text-[10px] font-mono uppercase text-neutral-400';
   calculate();
 }
 
@@ -121,18 +121,17 @@ function calculate() {
       : 0;
     const roePct = margin > 0 ? (rewardUsd / margin) * 100 : 0;
 
-    $('primaryLabel').textContent = `${$('cryptoCoin').value} ${side.toUpperCase()} (${lev}x)`;
+    $('primaryLabel').textContent = `${$('cryptoCoin').value} ${side === 'long' ? 'LONG' : 'SHORT'} · ${lev}x`;
     $('primaryOutput').textContent = `${units.toFixed(4)} Units`;
     $('notionalOut').textContent = `$${notional.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
     $('marginOut').textContent = `$${margin.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
     $('liqOut').textContent = `$${liq.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
-    $('rewardOut').textContent = `$${rewardUsd.toFixed(2)} (${roePct.toFixed(0)}% ROE)`;
+    $('rewardOut').textContent = `$${rewardUsd.toFixed(2)} (${roePct.toFixed(0)}%)`;
   } else {
     const from = $('fxFrom').value;
     const to = $('fxTo').value;
     const amt = Math.max(0, parseFloat($('fxAmount').value) || 0);
-    const usdAmt = amt / (ratesFromUsd[from] || 1);
-    const out = usdAmt * (ratesFromUsd[to] || 1);
+    const out = (amt / (ratesFromUsd[from] || 1)) * (ratesFromUsd[to] || 1);
     $('fxConverted').textContent = `${to} ${out.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
     $('primaryLabel').textContent = `Risk in ${disp}`;
     $('primaryOutput').textContent = fmtMoney(riskUsd, disp);
@@ -153,16 +152,16 @@ function calculate() {
     $('statusOut').className = 'text-accent uppercase font-semibold';
   }
 
-  const snapCodes = ['USD', 'EUR', 'GBP', 'NGN'];
-  $('majorSnapshot').innerHTML = snapCodes
-    .map(c => `<div class="border border-line bg-obsidian px-1.5 py-1 truncate">${fmtMoney(riskUsd, c)}</div>`)
+  $('majorSnapshot').innerHTML = ['USD', 'EUR', 'GBP', 'NGN']
+    .map(c => `<div class="border border-line bg-obsidian px-1 py-0.5 truncate">${fmtMoney(riskUsd, c)}</div>`)
     .join('');
 
   setCookiePref({ tab: activeTab, display: disp });
 }
 
 async function syncLiveFeeds() {
-  $('feedStatus').textContent = 'FEEDS: SYNCING...';
+  $('feedStatus').textContent = 'SYNCING';
+  $('feedDot').className = 'h-2 w-2 bg-gold shrink-0';
   let updated = false;
 
   try {
@@ -198,9 +197,11 @@ async function syncLiveFeeds() {
   const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   if (updated) {
     localStorage.setItem(CACHE_KEY, JSON.stringify({ ratesFromUsd, cryptoUsd, stamp }));
-    $('feedStatus').textContent = `FEEDS: LIVE (${stamp})`;
+    $('feedStatus').textContent = `LIVE ${stamp}`;
+    $('feedDot').className = 'h-2 w-2 bg-accent shrink-0';
   } else {
-    $('feedStatus').textContent = `FEEDS: FALLBACK (${stamp})`;
+    $('feedStatus').textContent = `FALLBACK ${stamp}`;
+    $('feedDot').className = 'h-2 w-2 bg-neutral-500 shrink-0';
   }
   calculate();
 }
@@ -219,20 +220,20 @@ function renderTrades() {
   $('logStats').textContent = `${trades.length} trades · ${w}W/${l}L · ${netR >= 0 ? '+' : ''}${netR.toFixed(1)}R`;
 
   if (!trades.length) {
-    $('logList').innerHTML = '<p class="text-xs font-mono text-neutral-500">No trades stored on device.</p>';
+    $('logList').innerHTML = '<p class="text-[11px] font-mono text-neutral-500">No trades stored on device.</p>';
     return;
   }
 
   $('logList').innerHTML = trades.map(t => `
-    <div class="border border-line bg-obsidian p-2 flex items-center justify-between gap-2 text-xs font-mono">
+    <div class="border border-line bg-obsidian px-2 py-1.5 flex items-center justify-between gap-2 text-[11px] font-mono">
       <div class="min-w-0">
         <div class="text-white truncate">${t.label}</div>
-        <div class="text-[10px] text-neutral-400">Risk $${t.risk.toFixed(2)} · 1:${t.rr} · ${t.time}</div>
+        <div class="text-[9px] text-neutral-500">$${t.risk.toFixed(2)} · 1:${t.rr} · ${t.time}</div>
       </div>
       <div class="flex gap-1 shrink-0">
-        <button data-id="${t.id}" data-o="W" class="o-btn px-1.5 py-1 border text-[10px] ${t.outcome === 'W' ? 'bg-accent text-black border-accent font-bold' : 'border-line text-neutral-400'}">W</button>
-        <button data-id="${t.id}" data-o="L" class="o-btn px-1.5 py-1 border text-[10px] ${t.outcome === 'L' ? 'bg-red-500 text-black border-red-500 font-bold' : 'border-line text-neutral-400'}">L</button>
-        <button data-id="${t.id}" data-o="OPEN" class="o-btn px-1.5 py-1 border text-[10px] ${t.outcome === 'OPEN' ? 'border-gold text-gold' : 'border-line text-neutral-400'}">·</button>
+        <button data-id="${t.id}" data-o="W" class="o-btn px-1.5 py-0.5 border text-[10px] ${t.outcome === 'W' ? 'bg-accent text-black border-accent font-bold' : 'border-line text-neutral-400'}">W</button>
+        <button data-id="${t.id}" data-o="L" class="o-btn px-1.5 py-0.5 border text-[10px] ${t.outcome === 'L' ? 'bg-red-500 text-black border-red-500 font-bold' : 'border-line text-neutral-400'}">L</button>
+        <button data-id="${t.id}" data-o="OPEN" class="o-btn px-1.5 py-0.5 border text-[10px] ${t.outcome === 'OPEN' ? 'border-gold text-gold' : 'border-line text-neutral-400'}">·</button>
       </div>
     </div>
   `).join('');
@@ -243,7 +244,7 @@ try {
   const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
   if (cached?.ratesFromUsd) ratesFromUsd = { ...ratesFromUsd, ...cached.ratesFromUsd };
   if (cached?.cryptoUsd) cryptoUsd = { ...cryptoUsd, ...cached.cryptoUsd };
-  if (cached?.stamp) $('feedStatus').textContent = `FEEDS: CACHED (${cached.stamp})`;
+  if (cached?.stamp) $('feedStatus').textContent = `CACHED ${cached.stamp}`;
 } catch {}
 
 const pref = getCookiePref();
@@ -295,7 +296,7 @@ $('clearLogBtn').addEventListener('click', () => {
 
 $('copyBtn').addEventListener('click', () => {
   const txt = [
-    `EDGECALC v1.2 [${activeTab.toUpperCase()}]`,
+    `EDGECALC v1.3 [${activeTab.toUpperCase()}]`,
     `Output: ${$('primaryOutput').textContent}`,
     `Risk: ${$('riskOut').textContent}`,
     `Reward: ${$('rewardOut').textContent}`,
@@ -311,4 +312,3 @@ $('copyBtn').addEventListener('click', () => {
 setTab(pref?.tab || 'forex');
 renderTrades();
 syncLiveFeeds();
- 
