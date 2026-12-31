@@ -38,25 +38,28 @@
     <header class="border-b border-border pb-4 flex items-end justify-between">
       <div>
         <h1 class="text-xl font-bold tracking-tight uppercase text-white">EdgeCalc</h1>
-        <p class="text-xs text-neutral-400 font-mono mt-1">POSITION SIZE & DRAWDOWN GUARD</p>
+        <p class="text-xs text-neutral-400 font-mono mt-1">POSITION SIZE, FX & TRADE LOG</p>
       </div>
       <span class="text-[10px] font-mono uppercase tracking-widest border border-accent/40 text-accent px-2 py-0.5">
-        v1.0
+        v1.1
       </span>
     </header>
 
     <!-- Mode Switcher -->
-    <div class="grid grid-cols-2 border border-border bg-surface">
-      <button id="modeForex" class="py-2.5 text-xs font-mono uppercase tracking-wider bg-white text-black font-bold transition">
-        Forex / Gold
+    <div class="grid grid-cols-3 border border-border bg-surface">
+      <button id="modeForex" class="py-2.5 text-[11px] font-mono uppercase tracking-wider bg-white text-black font-bold transition">
+        Forex / XAU
       </button>
-      <button id="modeCrypto" class="py-2.5 text-xs font-mono uppercase tracking-wider text-neutral-400 hover:text-white transition">
-        Crypto / Stocks
+      <button id="modeCrypto" class="py-2.5 text-[11px] font-mono uppercase tracking-wider text-neutral-400 hover:text-white transition">
+        Crypto / Eq
+      </button>
+      <button id="modeFx" class="py-2.5 text-[11px] font-mono uppercase tracking-wider text-neutral-400 hover:text-white transition">
+        NGN / USDT
       </button>
     </div>
 
-    <!-- Inputs -->
-    <section class="bg-surface border border-border p-4 space-y-4">
+    <!-- Calculator Inputs -->
+    <section id="calcPanel" class="bg-surface border border-border p-4 space-y-4">
       <div class="grid grid-cols-2 gap-3">
         <div>
           <label class="block text-[10px] font-mono uppercase text-neutral-400 mb-1">Account Balance ($)</label>
@@ -119,11 +122,48 @@
       </div>
     </section>
 
+    <!-- NGN / USDT Converter Panel -->
+    <section id="fxPanel" class="hidden bg-surface border border-border p-4 space-y-4">
+      <div class="flex items-center justify-between border-b border-border pb-2">
+        <span class="text-xs font-mono uppercase text-gold">NGN / USDT Desk Rate</span>
+        <span id="fxDirectionLabel" class="text-[10px] font-mono uppercase text-neutral-400">USDT -> NGN</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[10px] font-mono uppercase text-neutral-400 mb-1">Rate (₦ per 1 USDT)</label>
+          <input id="fxRate" type="number" value="1650" step="1"
+            class="w-full bg-obsidian border border-border px-3 py-2.5 text-sm font-mono text-white focus:border-gold focus:outline-none" />
+        </div>
+        <div>
+          <label id="fxInputLabel" class="block text-[10px] font-mono uppercase text-neutral-400 mb-1">Amount (USDT)</label>
+          <input id="fxAmount" type="number" value="100" step="any"
+            class="w-full bg-obsidian border border-border px-3 py-2.5 text-sm font-mono text-white focus:border-accent focus:outline-none" />
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button id="fxSwapBtn" type="button"
+          class="flex-1 border border-border bg-obsidian py-2 text-xs font-mono uppercase text-white hover:border-gold transition">
+          Flip Direction
+        </button>
+        <button id="fxSyncRiskBtn" type="button"
+          class="flex-1 border border-accent/50 bg-obsidian py-2 text-xs font-mono uppercase text-accent hover:bg-accent/10 transition">
+          Use Risk ($)
+        </button>
+      </div>
+
+      <div class="border-t border-border pt-3 flex items-baseline justify-between">
+        <span class="text-xs font-mono uppercase text-neutral-400">Converted Value</span>
+        <span id="fxOutput" class="text-2xl font-mono font-bold text-gold">₦165,000</span>
+      </div>
+    </section>
+
     <!-- Results -->
     <section class="border border-accent/60 bg-surface p-4 space-y-4">
       <div class="flex justify-between items-baseline border-b border-border pb-3">
         <span class="text-xs font-mono uppercase text-neutral-400" id="primaryLabel">Recommended Lot Size</span>
-        <span class="text-3xl font-mono font-bold text-accent" id="primaryOutput">0.67</span>
+        <span class="text-3xl font-mono font-bold text-accent" id="primaryOutput">0.67 Lots</span>
       </div>
 
       <div class="grid grid-cols-2 gap-4 text-xs font-mono">
@@ -146,11 +186,34 @@
       </div>
     </section>
 
-    <!-- Copy Summary Button -->
-    <button id="copyBtn"
-      class="w-full border border-white bg-white text-black font-mono text-xs uppercase font-bold py-3 tracking-widest hover:bg-neutral-200 active:scale-[0.99] transition">
-      Copy Trade Ticket
-    </button>
+    <!-- Actions -->
+    <div class="grid grid-cols-2 gap-3">
+      <button id="copyBtn" type="button"
+        class="border border-white bg-white text-black font-mono text-xs uppercase font-bold py-3 tracking-wider hover:bg-neutral-200 transition">
+        Copy Ticket
+      </button>
+      <button id="logBtn" type="button"
+        class="border border-accent bg-obsidian text-accent font-mono text-xs uppercase font-bold py-3 tracking-wider hover:bg-accent/10 transition">
+        Log Trade
+      </button>
+    </div>
+
+    <!-- Local Storage Trade Log -->
+    <section class="bg-surface border border-border p-4 space-y-3">
+      <div class="flex items-center justify-between border-b border-border pb-2">
+        <div>
+          <h2 class="text-xs font-mono uppercase font-bold text-white">Trade Log</h2>
+          <p id="logStats" class="text-[10px] font-mono text-neutral-400">0 logged · 0W / 0L · 0R</p>
+        </div>
+        <button id="clearLogBtn" type="button"
+          class="text-[10px] font-mono uppercase text-neutral-400 hover:text-red-400 border border-border px-2 py-1">
+          Clear
+        </button>
+      </div>
+      <div id="logList" class="space-y-2 max-h-64 overflow-y-auto">
+        <p class="text-xs font-mono text-neutral-500">No trades logged yet.</p>
+      </div>
+    </section>
   </main>
 
   <script src="app.js"></script>
