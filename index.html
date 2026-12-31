@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>EdgeCalc v1.3 — Risk, Leverage & FX</title>
+  <title>EdgeCalc v1.4 — Risk, Leverage & FX</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -40,7 +40,7 @@
       <div class="flex items-center gap-2 min-w-0">
         <span class="h-2 w-2 bg-accent shrink-0" id="feedDot"></span>
         <h1 class="text-sm font-mono font-bold tracking-wider uppercase text-white">EdgeCalc</h1>
-        <span class="text-[10px] font-mono text-neutral-500">v1.3</span>
+        <span class="text-[10px] font-mono text-neutral-500">v1.4</span>
         <span id="feedStatus" class="text-[10px] font-mono text-neutral-400 truncate">CACHED</span>
       </div>
       <button id="refreshFeedsBtn" type="button"
@@ -86,6 +86,18 @@
           <span class="text-[9px] font-mono uppercase text-neutral-500 mr-1.5 shrink-0">CCY</span>
           <select id="displayCurrency"
             class="w-full bg-transparent py-1.5 text-xs font-mono text-white focus:outline-none"></select>
+        </div>
+      </div>
+
+      <!-- Compact Currency Search & Tier Filter -->
+      <div class="flex items-center gap-1.5 border-t border-line pt-2">
+        <input id="ccySearch" type="text" placeholder="Filter CCY (e.g. NGN, EUR)..."
+          class="flex-1 min-w-0 bg-obsidian border border-line px-2 py-1 text-[10px] font-mono text-white placeholder-neutral-600 focus:border-accent focus:outline-none" />
+        <div class="grid grid-cols-4 border border-line bg-obsidian shrink-0" id="tierFilter">
+          <button type="button" data-tier="all" class="tier-btn px-1.5 py-1 text-[9px] font-mono uppercase bg-white text-black font-bold">All</button>
+          <button type="button" data-tier="major" class="tier-btn px-1.5 py-1 text-[9px] font-mono uppercase text-neutral-400">Maj</button>
+          <button type="button" data-tier="minority" class="tier-btn px-1.5 py-1 text-[9px] font-mono uppercase text-neutral-400">Min</button>
+          <button type="button" data-tier="exotic" class="tier-btn px-1.5 py-1 text-[9px] font-mono uppercase text-neutral-400">Exo</button>
         </div>
       </div>
     </section>
