@@ -1,36 +1,37 @@
 const CURRENCIES = [
-  { code: 'USD', tier: 'major', rateFromUsd: 1 },
-  { code: 'EUR', tier: 'major', rateFromUsd: 0.92 },
-  { code: 'GBP', tier: 'major', rateFromUsd: 0.79 },
-  { code: 'JPY', tier: 'major', rateFromUsd: 155 },
-  { code: 'CHF', tier: 'major', rateFromUsd: 0.88 },
-  { code: 'CAD', tier: 'major', rateFromUsd: 1.40 },
-  { code: 'AUD', tier: 'major', rateFromUsd: 1.54 },
-  { code: 'NGN', tier: 'minority', rateFromUsd: 1650 },
-  { code: 'ZAR', tier: 'minority', rateFromUsd: 18.2 },
-  { code: 'KES', tier: 'minority', rateFromUsd: 129 },
-  { code: 'GHS', tier: 'minority', rateFromUsd: 15.6 },
-  { code: 'INR', tier: 'minority', rateFromUsd: 85.5 },
-  { code: 'CNY', tier: 'minority', rateFromUsd: 7.28 },
-  { code: 'AED', tier: 'minority', rateFromUsd: 3.67 },
-  { code: 'SAR', tier: 'minority', rateFromUsd: 3.75 },
-  { code: 'TRY', tier: 'exotic', rateFromUsd: 35.2 },
-  { code: 'BRL', tier: 'exotic', rateFromUsd: 6.12 },
-  { code: 'MXN', tier: 'exotic', rateFromUsd: 20.4 },
-  { code: 'THB', tier: 'exotic', rateFromUsd: 34.1 },
-  { code: 'SGD', tier: 'exotic', rateFromUsd: 1.35 },
-  { code: 'HKD', tier: 'exotic', rateFromUsd: 7.78 },
-  { code: 'PLN', tier: 'exotic', rateFromUsd: 4.10 },
-  { code: 'SEK', tier: 'exotic', rateFromUsd: 11.0 },
+  { code: 'USD', name: 'US Dollar', tier: 'major', rateFromUsd: 1 },
+  { code: 'EUR', name: 'Euro', tier: 'major', rateFromUsd: 0.92 },
+  { code: 'GBP', name: 'British Pound', tier: 'major', rateFromUsd: 0.79 },
+  { code: 'JPY', name: 'Japanese Yen', tier: 'major', rateFromUsd: 155 },
+  { code: 'CHF', name: 'Swiss Franc', tier: 'major', rateFromUsd: 0.88 },
+  { code: 'CAD', name: 'Canadian Dollar', tier: 'major', rateFromUsd: 1.40 },
+  { code: 'AUD', name: 'Australian Dollar', tier: 'major', rateFromUsd: 1.54 },
+  { code: 'NGN', name: 'Nigerian Naira', tier: 'minority', rateFromUsd: 1650 },
+  { code: 'ZAR', name: 'South African Rand', tier: 'minority', rateFromUsd: 18.2 },
+  { code: 'KES', name: 'Kenyan Shilling', tier: 'minority', rateFromUsd: 129 },
+  { code: 'GHS', name: 'Ghanaian Cedi', tier: 'minority', rateFromUsd: 15.6 },
+  { code: 'INR', name: 'Indian Rupee', tier: 'minority', rateFromUsd: 85.5 },
+  { code: 'CNY', name: 'Chinese Yuan', tier: 'minority', rateFromUsd: 7.28 },
+  { code: 'AED', name: 'UAE Dirham', tier: 'minority', rateFromUsd: 3.67 },
+  { code: 'SAR', name: 'Saudi Riyal', tier: 'minority', rateFromUsd: 3.75 },
+  { code: 'TRY', name: 'Turkish Lira', tier: 'exotic', rateFromUsd: 35.2 },
+  { code: 'BRL', name: 'Brazilian Real', tier: 'exotic', rateFromUsd: 6.12 },
+  { code: 'MXN', name: 'Mexican Peso', tier: 'exotic', rateFromUsd: 20.4 },
+  { code: 'THB', name: 'Thai Baht', tier: 'exotic', rateFromUsd: 34.1 },
+  { code: 'SGD', name: 'Singapore Dollar', tier: 'exotic', rateFromUsd: 1.35 },
+  { code: 'HKD', name: 'Hong Kong Dollar', tier: 'exotic', rateFromUsd: 7.78 },
+  { code: 'PLN', name: 'Polish Zloty', tier: 'exotic', rateFromUsd: 4.10 },
+  { code: 'SEK', name: 'Swedish Krona', tier: 'exotic', rateFromUsd: 11.0 },
 ];
 
 const DEFAULT_CRYPTO_USD = { BTC: 90000, ETH: 3200, SOL: 190, BNB: 680, XRP: 2.1 };
-const LOG_KEY = 'edgecalc_v13_trades';
-const CACHE_KEY = 'edgecalc_v13_rates';
+const LOG_KEY = 'edgecalc_v14_trades';
+const CACHE_KEY = 'edgecalc_v14_rates';
 const COOKIE_NAME = 'edgecalc_pref';
 
 let activeTab = 'forex';
 let side = 'long';
+let activeTier = 'all';
 let ratesFromUsd = Object.fromEntries(CURRENCIES.map(c => [c.code, c.rateFromUsd]));
 let cryptoUsd = { ...DEFAULT_CRYPTO_USD };
 
@@ -46,14 +47,44 @@ function getCookiePref() {
   try { return JSON.parse(decodeURIComponent(match.split('=')[1])); } catch { return null; }
 }
 
-function populateSelects() {
-  const opts = CURRENCIES.map(c => `<option value="${c.code}">${c.code}</option>`).join('');
-  $('displayCurrency').innerHTML = opts;
-  $('fxFrom').innerHTML = opts;
-  $('fxTo').innerHTML = opts;
-  $('displayCurrency').value = 'NGN';
-  $('fxFrom').value = 'USD';
-  $('fxTo').value = 'NGN';
+function applyCurrencyFilter() {
+  const q = ($('ccySearch').value || '').trim().toLowerCase();
+  const filtered = CURRENCIES.filter(c => {
+    const tierOk = activeTier === 'all' || c.tier === activeTier;
+    const textOk = !q || c.code.toLowerCase().includes(q) || c.name.toLowerCase().includes(q) || c.tier.includes(q);
+    return tierOk && textOk;
+  });
+
+  const list = filtered.length ? filtered : CURRENCIES;
+  const opts = list.map(c => `<option value="${c.code}">${c.code}</option>`).join('');
+
+  ['displayCurrency', 'fxFrom', 'fxTo'].forEach(id => {
+    const el = $(id);
+    const prev = el.value;
+    el.innerHTML = opts;
+    if (list.some(c => c.code === prev)) {
+      el.value = prev;
+    } else if (id === 'displayCurrency') {
+      el.value = list[0].code;
+    } else if (id === 'fxFrom') {
+      el.value = list.some(c => c.code === 'USD') ? 'USD' : list[0].code;
+    } else if (id === 'fxTo') {
+      el.value = list.some(c => c.code === 'NGN') ? 'NGN' : list[0].code;
+    }
+  });
+
+  calculate();
+}
+
+function setTier(tier) {
+  activeTier = tier;
+  document.querySelectorAll('.tier-btn').forEach(btn => {
+    const on = btn.dataset.tier === tier;
+    btn.className = on
+      ? 'tier-btn px-1.5 py-1 text-[9px] font-mono uppercase bg-white text-black font-bold'
+      : 'tier-btn px-1.5 py-1 text-[9px] font-mono uppercase text-neutral-400';
+  });
+  applyCurrencyFilter();
 }
 
 function setTab(tab) {
@@ -239,7 +270,7 @@ function renderTrades() {
   `).join('');
 }
 
-populateSelects();
+applyCurrencyFilter();
 try {
   const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
   if (cached?.ratesFromUsd) ratesFromUsd = { ...ratesFromUsd, ...cached.ratesFromUsd };
@@ -256,6 +287,12 @@ $('tabFx').addEventListener('click', () => setTab('fx'));
 $('sideLong').addEventListener('click', () => setSide('long'));
 $('sideShort').addEventListener('click', () => setSide('short'));
 $('refreshFeedsBtn').addEventListener('click', syncLiveFeeds);
+$('ccySearch').addEventListener('input', applyCurrencyFilter);
+
+$('tierFilter').addEventListener('click', e => {
+  const btn = e.target.closest('.tier-btn');
+  if (btn) setTier(btn.dataset.tier);
+});
 
 $('cryptoCoin').addEventListener('change', () => {
   const p = cryptoUsd[$('cryptoCoin').value];
@@ -263,7 +300,9 @@ $('cryptoCoin').addEventListener('change', () => {
   calculate();
 });
 
-document.querySelectorAll('input, select').forEach(el => el.addEventListener('input', calculate));
+document.querySelectorAll('input, select').forEach(el => {
+  if (el.id !== 'ccySearch') el.addEventListener('input', calculate);
+});
 
 $('logBtn').addEventListener('click', () => {
   const bal = parseFloat($('balance').value) || 0;
@@ -296,7 +335,7 @@ $('clearLogBtn').addEventListener('click', () => {
 
 $('copyBtn').addEventListener('click', () => {
   const txt = [
-    `EDGECALC v1.3 [${activeTab.toUpperCase()}]`,
+    `EDGECALC v1.4 [${activeTab.toUpperCase()}]`,
     `Output: ${$('primaryOutput').textContent}`,
     `Risk: ${$('riskOut').textContent}`,
     `Reward: ${$('rewardOut').textContent}`,
