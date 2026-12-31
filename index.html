@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#050505" />
   <title>EdgeCalc</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -35,7 +36,7 @@
 </head>
 <body class="min-h-screen font-sans antialiased flex flex-col items-center px-3 py-4">
   <main class="w-full max-w-md space-y-3">
-    <!-- Slim Header (no version tag) -->
+    <!-- Header -->
     <header class="flex items-center justify-between border-b border-line pb-2">
       <div class="flex items-center gap-2 min-w-0">
         <span class="h-2 w-2 bg-accent shrink-0" id="feedDot"></span>
@@ -55,7 +56,7 @@
       <button id="tabFx" type="button" class="py-2 text-[10px] font-mono uppercase text-neutral-400 hover:text-white">FX Desk</button>
     </nav>
 
-    <!-- Account & Risk Strip -->
+    <!-- Account & Risk Panel -->
     <section class="border border-line bg-surface p-2.5 space-y-2">
       <div class="grid grid-cols-4 gap-1.5">
         <div class="col-span-2">
@@ -75,33 +76,26 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-12 gap-1.5">
-        <div class="col-span-4 flex items-center border border-line bg-obsidian px-2">
-          <span class="text-[9px] font-mono uppercase text-neutral-500 mr-1 shrink-0">DD%</span>
+      <!-- One-Tap Risk Presets -->
+      <div class="grid grid-cols-4 gap-1" id="riskPresets">
+        <button type="button" data-risk="0.25" class="risk-preset border border-line bg-obsidian py-1 text-[10px] font-mono text-neutral-400">0.25%</button>
+        <button type="button" data-risk="0.5" class="risk-preset border border-line bg-obsidian py-1 text-[10px] font-mono text-neutral-400">0.5%</button>
+        <button type="button" data-risk="1" class="risk-preset border border-accent bg-obsidian py-1 text-[10px] font-mono text-accent font-bold">1%</button>
+        <button type="button" data-risk="2" class="risk-preset border border-line bg-obsidian py-1 text-[10px] font-mono text-neutral-400">2%</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5">
+        <div class="flex items-center border border-line bg-obsidian px-2">
+          <span class="text-[9px] font-mono uppercase text-neutral-500 mr-1.5 shrink-0">DD%</span>
           <input id="dailyDdLimit" type="number" value="5" step="0.5"
             class="w-full bg-transparent py-1.5 text-xs font-mono text-gold focus:outline-none" />
         </div>
-        <div class="col-span-5 flex items-center border border-line bg-obsidian px-2">
-          <span class="text-[9px] font-mono uppercase text-neutral-500 mr-1 shrink-0">CCY</span>
-          <select id="displayCurrency"
-            class="w-full bg-transparent py-1.5 text-xs font-mono text-white focus:outline-none"></select>
-        </div>
-        <button id="toggleCcyFilter" type="button"
-          class="col-span-3 border border-line bg-obsidian text-[9px] font-mono uppercase text-neutral-300 hover:border-accent">
-          Filter
+        <button id="displayCcyBtn" type="button" data-ccy-target="display"
+          class="flex items-center justify-between border border-line bg-obsidian px-2 py-1.5 text-xs font-mono text-white hover:border-accent">
+          <span class="text-[9px] text-neutral-500 uppercase">CCY</span>
+          <span id="displayCcyLabel" class="font-bold text-accent">NGN</span>
+          <span class="text-[9px] text-neutral-500">▼</span>
         </button>
-      </div>
-
-      <!-- Collapsible Currency Search & Tier Filter -->
-      <div id="ccyFilterDrawer" class="hidden flex items-center gap-1.5 border-t border-line pt-2">
-        <input id="ccySearch" type="text" placeholder="NGN, EUR, JPY..."
-          class="flex-1 min-w-0 bg-obsidian border border-line px-2 py-1 text-[10px] font-mono text-white placeholder-neutral-600 focus:border-accent focus:outline-none" />
-        <div class="grid grid-cols-4 border border-line bg-obsidian shrink-0" id="tierFilter">
-          <button type="button" data-tier="all" class="tier-btn px-1.5 py-1 text-[9px] font-mono uppercase bg-white text-black font-bold">All</button>
-          <button type="button" data-tier="major" class="tier-btn px-1.5 py-1 text-[9px] font-mono uppercase text-neutral-400">Maj</button>
-          <button type="button" data-tier="minority" class="tier-btn px-1.5 py-1 text-[9px] font-mono uppercase text-neutral-400">Min</button>
-          <button type="button" data-tier="exotic" class="tier-btn px-1.5 py-1 text-[9px] font-mono uppercase text-neutral-400">Exo</button>
-        </div>
       </div>
     </section>
 
@@ -129,11 +123,11 @@
     <section id="cryptoPanel" class="hidden border border-line bg-surface p-2.5 space-y-2">
       <div class="grid grid-cols-3 gap-1.5">
         <div class="grid grid-cols-2 border border-line bg-obsidian">
-          <button id="sideLong" type="button" class="py-1 text-[10px] font-mono uppercase bg-accent text-black font-bold">L</button>
-          <button id="sideShort" type="button" class="py-1 text-[10px] font-mono uppercase text-neutral-400">S</button>
+          <button id="sideLong" type="button" class="py-1.5 text-[10px] font-mono uppercase bg-accent text-black font-bold">L</button>
+          <button id="sideShort" type="button" class="py-1.5 text-[10px] font-mono uppercase text-neutral-400">S</button>
         </div>
         <select id="cryptoCoin"
-          class="bg-obsidian border border-line px-2 py-1 text-xs font-mono text-gold focus:outline-none">
+          class="bg-obsidian border border-line px-2 py-1.5 text-xs font-mono text-gold focus:outline-none">
           <option value="BTC">BTC</option>
           <option value="ETH">ETH</option>
           <option value="SOL">SOL</option>
@@ -143,7 +137,7 @@
         <div class="flex items-center border border-line bg-obsidian px-1.5">
           <span class="text-[9px] font-mono text-neutral-500 mr-1">LEV</span>
           <input id="leverage" type="number" value="20" min="1" max="125" step="1"
-            class="w-full bg-transparent py-1 text-xs font-mono text-gold focus:outline-none" />
+            class="w-full bg-transparent py-1.5 text-xs font-mono text-gold focus:outline-none" />
         </div>
       </div>
 
@@ -169,20 +163,35 @@
 
     <!-- Multi-Currency FX Desk Panel -->
     <section id="fxPanel" class="hidden border border-line bg-surface p-2.5 space-y-2">
-      <div class="grid grid-cols-3 gap-1.5">
-        <select id="fxFrom" class="bg-obsidian border border-line px-2 py-1.5 text-xs font-mono text-white focus:outline-none"></select>
-        <select id="fxTo" class="bg-obsidian border border-line px-2 py-1.5 text-xs font-mono text-white focus:outline-none"></select>
+      <div class="grid grid-cols-12 gap-1.5">
+        <button id="fxFromBtn" type="button" data-ccy-target="fxFrom"
+          class="col-span-3 border border-line bg-obsidian px-2 py-1.5 text-xs font-mono font-bold text-white flex items-center justify-between hover:border-accent">
+          <span id="fxFromLabel">USD</span><span class="text-[8px] text-neutral-500">▼</span>
+        </button>
+        <button id="fxSwapBtn" type="button"
+          class="col-span-1 border border-line bg-obsidian text-[10px] font-mono text-gold hover:border-gold">
+          ⇄
+        </button>
+        <button id="fxToBtn" type="button" data-ccy-target="fxTo"
+          class="col-span-3 border border-line bg-obsidian px-2 py-1.5 text-xs font-mono font-bold text-accent flex items-center justify-between hover:border-accent">
+          <span id="fxToLabel">NGN</span><span class="text-[8px] text-neutral-500">▼</span>
+        </button>
         <input id="fxAmount" type="number" value="100" step="any"
-          class="bg-obsidian border border-line px-2 py-1.5 text-xs font-mono text-white focus:outline-none" />
+          class="col-span-5 bg-obsidian border border-line px-2 py-1.5 text-xs font-mono text-white focus:border-accent focus:outline-none" />
       </div>
-      <div class="flex items-center justify-between border-t border-line pt-2 text-xs font-mono">
-        <span class="text-[10px] text-neutral-500 uppercase">Converted</span>
-        <span id="fxConverted" class="font-bold text-gold">—</span>
+
+      <div class="flex items-center justify-between gap-2 border-t border-line pt-2 text-xs font-mono">
+        <div class="flex items-center border border-line bg-obsidian px-2">
+          <span class="text-[9px] text-neutral-500 uppercase mr-1">Spread %</span>
+          <input id="fxSpread" type="number" value="0" step="0.5"
+            class="w-12 bg-transparent py-1 text-[11px] font-mono text-gold focus:outline-none" />
+        </div>
+        <span id="fxConverted" class="font-bold text-gold truncate">—</span>
       </div>
     </section>
 
-    <!-- Output Card -->
-    <section class="border border-accent/60 bg-surface p-3 space-y-2.5">
+    <!-- Primary Output Card -->
+    <section id="outputCard" class="border border-accent/60 bg-surface p-3 space-y-2.5">
       <div class="flex items-baseline justify-between border-b border-line pb-2">
         <span id="primaryLabel" class="text-[10px] font-mono uppercase text-neutral-400">Size</span>
         <span id="primaryOutput" class="text-2xl font-mono font-bold text-accent">0.67 Lots</span>
@@ -198,13 +207,20 @@
       <div id="majorSnapshot" class="grid grid-cols-4 gap-1 border-t border-line pt-2 text-[9px] font-mono text-neutral-300"></div>
     </section>
 
-    <!-- Actions -->
-    <div class="grid grid-cols-2 gap-1.5">
-      <button id="copyBtn" type="button" class="bg-white text-black font-mono text-[11px] uppercase font-bold py-2.5">Copy Ticket</button>
-      <button id="logBtn" type="button" class="border border-accent bg-obsidian text-accent font-mono text-[11px] uppercase font-bold py-2.5">Log Trade</button>
+    <!-- Session Tag + Actions -->
+    <div class="space-y-1.5">
+      <div class="grid grid-cols-3 gap-1" id="sessionBar">
+        <button type="button" data-session="LDN" class="session-btn border border-accent bg-obsidian py-1 text-[9px] font-mono uppercase text-accent font-bold">LDN</button>
+        <button type="button" data-session="NY" class="session-btn border border-line bg-obsidian py-1 text-[9px] font-mono uppercase text-neutral-400">NY</button>
+        <button type="button" data-session="ASIA" class="session-btn border border-line bg-obsidian py-1 text-[9px] font-mono uppercase text-neutral-400">ASIA</button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <button id="copyBtn" type="button" class="bg-white text-black font-mono text-[11px] uppercase font-bold py-2.5">Copy Ticket</button>
+        <button id="logBtn" type="button" class="border border-accent bg-obsidian text-accent font-mono text-[11px] uppercase font-bold py-2.5">Log Trade</button>
+      </div>
     </div>
 
-    <!-- Compact Trade Log -->
+    <!-- Trade Log -->
     <section class="border border-line bg-surface p-2.5 space-y-2">
       <div class="flex items-center justify-between border-b border-line pb-1.5">
         <span id="logStats" class="text-[10px] font-mono text-neutral-400">0 trades · 0W/0L · 0.0R</span>
@@ -213,11 +229,34 @@
       <div id="logList" class="space-y-1.5 max-h-52 overflow-y-auto"></div>
     </section>
 
-    <!-- Signature Footer (no Local + Cookie) -->
+    <!-- Footer -->
     <footer class="border-t border-line pt-2.5 pb-1 text-center text-[10px] font-mono text-neutral-500">
       © Made by Igwe
     </footer>
   </main>
+
+  <!-- Custom Currency Picker Modal -->
+  <div id="ccyModal" class="hidden fixed inset-0 z-50 bg-black/85 flex items-end sm:items-center justify-center p-2">
+    <div class="w-full max-w-md border border-accent/60 bg-obsidian flex flex-col max-h-[82vh]">
+      <div class="flex items-center justify-between border-b border-line px-3 py-2.5 bg-surface">
+        <span id="ccyModalTitle" class="text-[11px] font-mono uppercase font-bold text-white">Select Currency</span>
+        <button id="closeCcyModal" type="button" class="border border-line px-2 py-0.5 text-[10px] font-mono uppercase text-neutral-400 hover:text-white">Close</button>
+      </div>
+
+      <div class="p-2.5 border-b border-line bg-surface space-y-2">
+        <input id="ccySearch" type="text" placeholder="Search code or name (e.g. NGN, Lira)..."
+          class="w-full bg-obsidian border border-line px-2.5 py-2 text-xs font-mono text-white placeholder-neutral-600 focus:border-accent focus:outline-none" />
+        <div class="grid grid-cols-4 border border-line bg-obsidian" id="tierFilter">
+          <button type="button" data-tier="all" class="tier-btn py-1.5 text-[10px] font-mono uppercase bg-white text-black font-bold">All</button>
+          <button type="button" data-tier="major" class="tier-btn py-1.5 text-[10px] font-mono uppercase text-neutral-400">Maj</button>
+          <button type="button" data-tier="minority" class="tier-btn py-1.5 text-[10px] font-mono uppercase text-neutral-400">Min</button>
+          <button type="button" data-tier="exotic" class="tier-btn py-1.5 text-[10px] font-mono uppercase text-neutral-400">Exo</button>
+        </div>
+      </div>
+
+      <div id="ccyList" class="overflow-y-auto divide-y divide-line"></div>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>
