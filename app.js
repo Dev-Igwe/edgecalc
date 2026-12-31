@@ -1,273 +1,314 @@
-const STORAGE_KEY = 'edgecalc_trades_v1';
-const FX_KEY = 'edgecalc_fx_rate_v1';
+const CURRENCIES = [
+  { code: 'USD', tier: 'major', rateFromUsd: 1 },
+  { code: 'EUR', tier: 'major', rateFromUsd: 0.92 },
+  { code: 'GBP', tier: 'major', rateFromUsd: 0.79 },
+  { code: 'JPY', tier: 'major', rateFromUsd: 155 },
+  { code: 'CHF', tier: 'major', rateFromUsd: 0.88 },
+  { code: 'CAD', tier: 'major', rateFromUsd: 1.40 },
+  { code: 'AUD', tier: 'major', rateFromUsd: 1.54 },
+  { code: 'NGN', tier: 'minority', rateFromUsd: 1650 },
+  { code: 'ZAR', tier: 'minority', rateFromUsd: 18.2 },
+  { code: 'KES', tier: 'minority', rateFromUsd: 129 },
+  { code: 'GHS', tier: 'minority', rateFromUsd: 15.6 },
+  { code: 'INR', tier: 'minority', rateFromUsd: 85.5 },
+  { code: 'CNY', tier: 'minority', rateFromUsd: 7.28 },
+  { code: 'AED', tier: 'minority', rateFromUsd: 3.67 },
+  { code: 'SAR', tier: 'minority', rateFromUsd: 3.75 },
+  { code: 'TRY', tier: 'exotic', rateFromUsd: 35.2 },
+  { code: 'BRL', tier: 'exotic', rateFromUsd: 6.12 },
+  { code: 'MXN', tier: 'exotic', rateFromUsd: 20.4 },
+  { code: 'THB', tier: 'exotic', rateFromUsd: 34.1 },
+  { code: 'SGD', tier: 'exotic', rateFromUsd: 1.35 },
+  { code: 'HKD', tier: 'exotic', rateFromUsd: 7.78 },
+  { code: 'PLN', tier: 'exotic', rateFromUsd: 4.10 },
+  { code: 'SEK', tier: 'exotic', rateFromUsd: 11.0 },
+];
 
-let mode = 'forex';
-let fxDirection = 'to_ngn'; // 'to_ngn' | 'to_usdt'
+const DEFAULT_CRYPTO_USD = { BTC: 90000, ETH: 3200, SOL: 190, BNB: 680, XRP: 2.1 };
+const LOG_KEY = 'edgecalc_v12_trades';
+const CACHE_KEY = 'edgecalc_v12_rates';
+const COOKIE_NAME = 'edgecalc_pref';
 
-const els = {
-  modeForex: document.getElementById('modeForex'),
-  modeCrypto: document.getElementById('modeCrypto'),
-  modeFx: document.getElementById('modeFx'),
-  calcPanel: document.getElementById('calcPanel'),
-  fxPanel: document.getElementById('fxPanel'),
-  forexFields: document.getElementById('forexFields'),
-  cryptoFields: document.getElementById('cryptoFields'),
-  balance: document.getElementById('balance'),
-  riskPercent: document.getElementById('riskPercent'),
-  slPips: document.getElementById('slPips'),
-  pipValue: document.getElementById('pipValue'),
-  entryPrice: document.getElementById('entryPrice'),
-  slPrice: document.getElementById('slPrice'),
-  dailyDdLimit: document.getElementById('dailyDdLimit'),
-  rrRatio: document.getElementById('rrRatio'),
-  fxRate: document.getElementById('fxRate'),
-  fxAmount: document.getElementById('fxAmount'),
-  fxDirectionLabel: document.getElementById('fxDirectionLabel'),
-  fxInputLabel: document.getElementById('fxInputLabel'),
-  fxSwapBtn: document.getElementById('fxSwapBtn'),
-  fxSyncRiskBtn: document.getElementById('fxSyncRiskBtn'),
-  fxOutput: document.getElementById('fxOutput'),
-  primaryLabel: document.getElementById('primaryLabel'),
-  primaryOutput: document.getElementById('primaryOutput'),
-  riskAmount: document.getElementById('riskAmount'),
-  rewardAmount: document.getElementById('rewardAmount'),
-  maxLosses: document.getElementById('maxLosses'),
-  riskStatus: document.getElementById('riskStatus'),
-  copyBtn: document.getElementById('copyBtn'),
-  logBtn: document.getElementById('logBtn'),
-  clearLogBtn: document.getElementById('clearLogBtn'),
-  logList: document.getElementById('logList'),
-  logStats: document.getElementById('logStats'),
-};
+let activeTab = 'forex';
+let side = 'long';
+let ratesFromUsd = Object.fromEntries(CURRENCIES.map(c => [c.code, c.rateFromUsd]));
+let cryptoUsd = { ...DEFAULT_CRYPTO_USD };
 
-function styleTabs() {
-  const active = 'py-2.5 text-[11px] font-mono uppercase tracking-wider bg-white text-black font-bold transition';
-  const idle = 'py-2.5 text-[11px] font-mono uppercase tracking-wider text-neutral-400 hover:text-white transition';
-  els.modeForex.className = mode === 'forex' ? active : idle;
-  els.modeCrypto.className = mode === 'crypto' ? active : idle;
-  els.modeFx.className = mode === 'fx' ? active : idle;
+const $ = id => document.getElementById(id);
+
+function setCookiePref(pref) {
+  document.cookie = `${COOKIE_NAME}=${encodeURIComponent(JSON.stringify(pref))}; Max-Age=2592000; Path=/; SameSite=Lax`;
 }
 
-function setMode(nextMode) {
-  mode = nextMode;
-  styleTabs();
+function getCookiePref() {
+  const match = document.cookie.split('; ').find(r => r.startsWith(`${COOKIE_NAME}=`));
+  if (!match) return null;
+  try { return JSON.parse(decodeURIComponent(match.split('=')[1])); } catch { return null; }
+}
 
-  if (mode === 'fx') {
-    els.calcPanel.classList.add('hidden');
-    els.fxPanel.classList.remove('hidden');
+function populateSelects() {
+  const opts = CURRENCIES.map(c => `<option value="${c.code}">${c.code} (${c.tier})</option>`).join('');
+  $('displayCurrency').innerHTML = opts;
+  $('fxFrom').innerHTML = opts;
+  $('fxTo').innerHTML = opts;
+  $('displayCurrency').value = 'NGN';
+  $('fxFrom').value = 'USD';
+  $('fxTo').value = 'NGN';
+}
+
+function setTab(tab) {
+  activeTab = tab;
+  const active = 'py-2.5 text-[11px] font-mono uppercase bg-white text-black font-bold';
+  const idle = 'py-2.5 text-[11px] font-mono uppercase text-neutral-400 hover:text-white';
+  $('tabForex').className = tab === 'forex' ? active : idle;
+  $('tabCrypto').className = tab === 'crypto' ? active : idle;
+  $('tabFx').className = tab === 'fx' ? active : idle;
+
+  $('forexPanel').classList.toggle('hidden', tab !== 'forex');
+  $('cryptoPanel').classList.toggle('hidden', tab !== 'crypto');
+  $('fxPanel').classList.toggle('hidden', tab !== 'fx');
+
+  setCookiePref({ tab, display: $('displayCurrency').value });
+  calculate();
+}
+
+function setSide(next) {
+  side = next;
+  $('sideLong').className = next === 'long'
+    ? 'py-1.5 text-[11px] font-mono uppercase bg-accent text-black font-bold'
+    : 'py-1.5 text-[11px] font-mono uppercase text-neutral-400';
+  $('sideShort').className = next === 'short'
+    ? 'py-1.5 text-[11px] font-mono uppercase bg-red-500 text-black font-bold'
+    : 'py-1.5 text-[11px] font-mono uppercase text-neutral-400';
+  calculate();
+}
+
+function fmtMoney(usd, code) {
+  const r = ratesFromUsd[code] ?? 1;
+  const val = usd * r;
+  const decimals = ['JPY', 'NGN'].includes(code) ? 0 : 2;
+  return `${code} ${val.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+}
+
+function calculate() {
+  const balance = Math.max(0, parseFloat($('balance').value) || 0);
+  const riskPct = Math.max(0, parseFloat($('riskPercent').value) || 0);
+  const rr = Math.max(0, parseFloat($('rrRatio').value) || 0);
+  const ddCap = Math.max(0, parseFloat($('dailyDdLimit').value) || 0);
+  const disp = $('displayCurrency').value || 'USD';
+
+  const riskUsd = balance * (riskPct / 100);
+  const rewardUsd = riskUsd * rr;
+  const lossesLeft = riskPct > 0 ? Math.floor(ddCap / riskPct) : 0;
+
+  if (activeTab === 'forex') {
+    const slPips = Math.max(0, parseFloat($('slPips').value) || 0);
+    const pipVal = parseFloat($('pipValue').value) || 10;
+    const lots = slPips > 0 ? riskUsd / (slPips * pipVal) : 0;
+    $('primaryLabel').textContent = 'Recommended Lot Size';
+    $('primaryOutput').textContent = `${lots.toFixed(2)} Lots`;
+    $('rewardOut').textContent = `$${rewardUsd.toFixed(2)}`;
+  } else if (activeTab === 'crypto') {
+    const entry = Math.max(0, parseFloat($('entryPrice').value) || 0);
+    const sl = Math.max(0, parseFloat($('slPrice').value) || 0);
+    const lev = Math.max(1, Math.min(125, parseFloat($('leverage').value) || 1));
+    const dist = Math.abs(entry - sl);
+    const units = dist > 0 ? riskUsd / dist : 0;
+    const notional = units * entry;
+    const margin = notional / lev;
+    const liq = entry > 0
+      ? (side === 'long' ? entry * (1 - 0.9 / lev) : entry * (1 + 0.9 / lev))
+      : 0;
+    const roePct = margin > 0 ? (rewardUsd / margin) * 100 : 0;
+
+    $('primaryLabel').textContent = `${$('cryptoCoin').value} ${side.toUpperCase()} (${lev}x)`;
+    $('primaryOutput').textContent = `${units.toFixed(4)} Units`;
+    $('notionalOut').textContent = `$${notional.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+    $('marginOut').textContent = `$${margin.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+    $('liqOut').textContent = `$${liq.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+    $('rewardOut').textContent = `$${rewardUsd.toFixed(2)} (${roePct.toFixed(0)}% ROE)`;
   } else {
-    els.calcPanel.classList.remove('hidden');
-    els.fxPanel.classList.add('hidden');
-    if (mode === 'forex') {
-      els.forexFields.classList.remove('hidden');
-      els.cryptoFields.classList.add('hidden');
-      els.primaryLabel.textContent = 'Recommended Lot Size';
-    } else {
-      els.forexFields.classList.add('hidden');
-      els.cryptoFields.classList.remove('hidden');
-      els.primaryLabel.textContent = 'Position Size (Units)';
+    const from = $('fxFrom').value;
+    const to = $('fxTo').value;
+    const amt = Math.max(0, parseFloat($('fxAmount').value) || 0);
+    const usdAmt = amt / (ratesFromUsd[from] || 1);
+    const out = usdAmt * (ratesFromUsd[to] || 1);
+    $('fxConverted').textContent = `${to} ${out.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+    $('primaryLabel').textContent = `Risk in ${disp}`;
+    $('primaryOutput').textContent = fmtMoney(riskUsd, disp);
+    $('rewardOut').textContent = `$${rewardUsd.toFixed(2)}`;
+  }
+
+  $('riskOut').textContent = `$${riskUsd.toFixed(2)} · ${fmtMoney(riskUsd, disp)}`;
+  $('ddOut').textContent = `${lossesLeft} trades`;
+
+  if (riskPct > 2) {
+    $('statusOut').textContent = 'AGGRESSIVE';
+    $('statusOut').className = 'text-red-400 uppercase font-semibold';
+  } else if (riskPct > 1) {
+    $('statusOut').textContent = 'ELEVATED';
+    $('statusOut').className = 'text-gold uppercase font-semibold';
+  } else {
+    $('statusOut').textContent = 'SAFE';
+    $('statusOut').className = 'text-accent uppercase font-semibold';
+  }
+
+  const snapCodes = ['USD', 'EUR', 'GBP', 'NGN'];
+  $('majorSnapshot').innerHTML = snapCodes
+    .map(c => `<div class="border border-line bg-obsidian px-1.5 py-1 truncate">${fmtMoney(riskUsd, c)}</div>`)
+    .join('');
+
+  setCookiePref({ tab: activeTab, display: disp });
+}
+
+async function syncLiveFeeds() {
+  $('feedStatus').textContent = 'FEEDS: SYNCING...';
+  let updated = false;
+
+  try {
+    const res = await fetch('https://open.er-api.com/v6/latest/USD');
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.rates) {
+        CURRENCIES.forEach(c => {
+          if (typeof data.rates[c.code] === 'number') ratesFromUsd[c.code] = data.rates[c.code];
+        });
+        updated = true;
+      }
     }
+  } catch {}
+
+  try {
+    const symbols = Object.keys(cryptoUsd).join(',');
+    const res = await fetch(`https://api.freecryptoapi.com/v1/getData?symbol=${symbols}`);
+    if (res.ok) {
+      const data = await res.json();
+      const list = Array.isArray(data?.symbols) ? data.symbols : [];
+      list.forEach(item => {
+        if (item?.symbol && Number(item?.price) > 0) cryptoUsd[item.symbol] = Number(item.price);
+      });
+      if (activeTab === 'crypto') {
+        const coin = $('cryptoCoin').value;
+        if (cryptoUsd[coin]) $('entryPrice').value = cryptoUsd[coin];
+      }
+      updated = true;
+    }
+  } catch {}
+
+  const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (updated) {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ ratesFromUsd, cryptoUsd, stamp }));
+    $('feedStatus').textContent = `FEEDS: LIVE (${stamp})`;
+  } else {
+    $('feedStatus').textContent = `FEEDS: FALLBACK (${stamp})`;
   }
   calculate();
 }
 
-function updateFx() {
-  const rate = Math.max(0, parseFloat(els.fxRate.value) || 0);
-  const amount = Math.max(0, parseFloat(els.fxAmount.value) || 0);
-  localStorage.setItem(FX_KEY, String(rate));
-
-  if (fxDirection === 'to_ngn') {
-    els.fxDirectionLabel.textContent = 'USDT -> NGN';
-    els.fxInputLabel.textContent = 'Amount (USDT)';
-    const ngn = amount * rate;
-    els.fxOutput.textContent = `₦${ngn.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
-  } else {
-    els.fxDirectionLabel.textContent = 'NGN -> USDT';
-    els.fxInputLabel.textContent = 'Amount (NGN)';
-    const usdt = rate > 0 ? amount / rate : 0;
-    els.fxOutput.textContent = `${usdt.toFixed(2)} USDT`;
-  }
-}
-
-function calculate() {
-  const balance = parseFloat(els.balance.value) || 0;
-  const riskPct = parseFloat(els.riskPercent.value) || 0;
-  const dailyDd = parseFloat(els.dailyDdLimit.value) || 0;
-  const rr = parseFloat(els.rrRatio.value) || 0;
-
-  const riskDollar = balance * (riskPct / 100);
-  const rewardDollar = riskDollar * rr;
-  const lossesLeft = riskPct > 0 ? Math.floor(dailyDd / riskPct) : 0;
-
-  let size = 0;
-  if (mode === 'forex') {
-    const slPips = parseFloat(els.slPips.value) || 0;
-    const pipVal = parseFloat(els.pipValue.value) || 10;
-    size = slPips > 0 ? riskDollar / (slPips * pipVal) : 0;
-    els.primaryOutput.textContent = `${size.toFixed(2)} Lots`;
-  } else if (mode === 'crypto') {
-    const entry = parseFloat(els.entryPrice.value) || 0;
-    const sl = parseFloat(els.slPrice.value) || 0;
-    const diff = Math.abs(entry - sl);
-    size = diff > 0 ? riskDollar / diff : 0;
-    els.primaryOutput.textContent = `${size.toFixed(4)} Units`;
-  } else {
-    const rate = parseFloat(els.fxRate.value) || 0;
-    els.primaryOutput.textContent = `$${riskDollar.toFixed(2)} Risk`;
-    if (rate > 0) {
-      const ngnRisk = riskDollar * rate;
-      els.primaryLabel.textContent = `NGN Risk @ ₦${rate.toLocaleString('en-US')}`;
-      els.primaryOutput.textContent = `₦${ngnRisk.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
-    }
-  }
-
-  if (mode !== 'fx') {
-    els.primaryLabel.textContent = mode === 'forex' ? 'Recommended Lot Size' : 'Position Size (Units)';
-  }
-
-  els.riskAmount.textContent = `$${riskDollar.toFixed(2)}`;
-  els.rewardAmount.textContent = `$${rewardDollar.toFixed(2)}`;
-  els.maxLosses.textContent = `${lossesLeft} trades`;
-
-  if (riskPct > 2) {
-    els.riskStatus.textContent = 'AGGRESSIVE';
-    els.riskStatus.className = 'text-red-500 text-base mt-0.5 uppercase';
-  } else if (riskPct > 1) {
-    els.riskStatus.textContent = 'ELEVATED';
-    els.riskStatus.className = 'text-gold text-base mt-0.5 uppercase';
-  } else {
-    els.riskStatus.textContent = 'SAFE';
-    els.riskStatus.className = 'text-accent text-base mt-0.5 uppercase';
-  }
-
-  updateFx();
-}
-
 function getTrades() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-  } catch {
-    return [];
-  }
-}
-
-function saveTrades(trades) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(trades));
+  try { return JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch { return []; }
 }
 
 function renderTrades() {
   const trades = getTrades();
-  let wins = 0;
-  let losses = 0;
-  let netR = 0;
-
+  let w = 0, l = 0, netR = 0;
   trades.forEach(t => {
-    if (t.outcome === 'W') { wins += 1; netR += t.rr; }
-    else if (t.outcome === 'L') { losses += 1; netR -= 1; }
+    if (t.outcome === 'W') { w++; netR += t.rr; }
+    else if (t.outcome === 'L') { l++; netR -= 1; }
   });
-
-  const sign = netR > 0 ? '+' : '';
-  els.logStats.textContent = `${trades.length} logged · ${wins}W / ${losses}L · ${sign}${netR.toFixed(1)}R`;
+  $('logStats').textContent = `${trades.length} trades · ${w}W/${l}L · ${netR >= 0 ? '+' : ''}${netR.toFixed(1)}R`;
 
   if (!trades.length) {
-    els.logList.innerHTML = '<p class="text-xs font-mono text-neutral-500">No trades logged yet.</p>';
+    $('logList').innerHTML = '<p class="text-xs font-mono text-neutral-500">No trades stored on device.</p>';
     return;
   }
 
-  els.logList.innerHTML = trades.map(t => {
-    const badgeColor =
-      t.outcome === 'W' ? 'text-accent border-accent' :
-      t.outcome === 'L' ? 'text-red-400 border-red-500' :
-      'text-neutral-300 border-border';
-    return `
-      <div class="border border-border bg-obsidian p-2.5 flex items-center justify-between gap-2 text-xs font-mono">
-        <div class="min-w-0">
-          <div class="text-white truncate">${t.mode.toUpperCase()} · ${t.size}</div>
-          <div class="text-[10px] text-neutral-400">Risk $${t.risk.toFixed(2)} · 1:${t.rr} · ${t.time}</div>
-        </div>
-        <div class="flex items-center gap-1 shrink-0">
-          <button data-id="${t.id}" data-outcome="W" class="outcome-btn px-1.5 py-1 border text-[10px] ${t.outcome === 'W' ? 'bg-accent text-black font-bold border-accent' : 'border-border text-neutral-400'}">W</button>
-          <button data-id="${t.id}" data-outcome="L" class="outcome-btn px-1.5 py-1 border text-[10px] ${t.outcome === 'L' ? 'bg-red-500 text-black font-bold border-red-500' : 'border-border text-neutral-400'}">L</button>
-          <button data-id="${t.id}" data-outcome="OPEN" class="outcome-btn px-1.5 py-1 border text-[10px] ${badgeColor}">·</button>
-        </div>
+  $('logList').innerHTML = trades.map(t => `
+    <div class="border border-line bg-obsidian p-2 flex items-center justify-between gap-2 text-xs font-mono">
+      <div class="min-w-0">
+        <div class="text-white truncate">${t.label}</div>
+        <div class="text-[10px] text-neutral-400">Risk $${t.risk.toFixed(2)} · 1:${t.rr} · ${t.time}</div>
       </div>
-    `;
-  }).join('');
+      <div class="flex gap-1 shrink-0">
+        <button data-id="${t.id}" data-o="W" class="o-btn px-1.5 py-1 border text-[10px] ${t.outcome === 'W' ? 'bg-accent text-black border-accent font-bold' : 'border-line text-neutral-400'}">W</button>
+        <button data-id="${t.id}" data-o="L" class="o-btn px-1.5 py-1 border text-[10px] ${t.outcome === 'L' ? 'bg-red-500 text-black border-red-500 font-bold' : 'border-line text-neutral-400'}">L</button>
+        <button data-id="${t.id}" data-o="OPEN" class="o-btn px-1.5 py-1 border text-[10px] ${t.outcome === 'OPEN' ? 'border-gold text-gold' : 'border-line text-neutral-400'}">·</button>
+      </div>
+    </div>
+  `).join('');
 }
 
-els.modeForex.addEventListener('click', () => setMode('forex'));
-els.modeCrypto.addEventListener('click', () => setMode('crypto'));
-els.modeFx.addEventListener('click', () => setMode('fx'));
+populateSelects();
+try {
+  const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+  if (cached?.ratesFromUsd) ratesFromUsd = { ...ratesFromUsd, ...cached.ratesFromUsd };
+  if (cached?.cryptoUsd) cryptoUsd = { ...cryptoUsd, ...cached.cryptoUsd };
+  if (cached?.stamp) $('feedStatus').textContent = `FEEDS: CACHED (${cached.stamp})`;
+} catch {}
 
-els.fxSwapBtn.addEventListener('click', () => {
-  fxDirection = fxDirection === 'to_ngn' ? 'to_usdt' : 'to_ngn';
-  updateFx();
+const pref = getCookiePref();
+if (pref?.display && ratesFromUsd[pref.display]) $('displayCurrency').value = pref.display;
+
+$('tabForex').addEventListener('click', () => setTab('forex'));
+$('tabCrypto').addEventListener('click', () => setTab('crypto'));
+$('tabFx').addEventListener('click', () => setTab('fx'));
+$('sideLong').addEventListener('click', () => setSide('long'));
+$('sideShort').addEventListener('click', () => setSide('short'));
+$('refreshFeedsBtn').addEventListener('click', syncLiveFeeds);
+
+$('cryptoCoin').addEventListener('change', () => {
+  const p = cryptoUsd[$('cryptoCoin').value];
+  if (p) $('entryPrice').value = p;
+  calculate();
 });
 
-els.fxSyncRiskBtn.addEventListener('click', () => {
-  const balance = parseFloat(els.balance.value) || 0;
-  const riskPct = parseFloat(els.riskPercent.value) || 0;
-  fxDirection = 'to_ngn';
-  els.fxAmount.value = (balance * (riskPct / 100)).toFixed(2);
-  updateFx();
-});
+document.querySelectorAll('input, select').forEach(el => el.addEventListener('input', calculate));
 
-document.querySelectorAll('input, select').forEach(el => {
-  el.addEventListener('input', calculate);
-});
-
-els.logBtn.addEventListener('click', () => {
-  const balance = parseFloat(els.balance.value) || 0;
-  const riskPct = parseFloat(els.riskPercent.value) || 0;
-  const rr = parseFloat(els.rrRatio.value) || 0;
+$('logBtn').addEventListener('click', () => {
+  const bal = parseFloat($('balance').value) || 0;
+  const rPct = parseFloat($('riskPercent').value) || 0;
+  const rr = parseFloat($('rrRatio').value) || 0;
   const entry = {
     id: String(Date.now()),
-    mode,
-    size: els.primaryOutput.textContent,
-    risk: balance * (riskPct / 100),
+    label: `${activeTab.toUpperCase()} · ${$('primaryOutput').textContent}`,
+    risk: bal * (rPct / 100),
     rr,
     outcome: 'OPEN',
     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
   };
-  const trades = [entry, ...getTrades()].slice(0, 50);
-  saveTrades(trades);
+  localStorage.setItem(LOG_KEY, JSON.stringify([entry, ...getTrades()].slice(0, 60)));
   renderTrades();
 });
 
-els.logList.addEventListener('click', e => {
-  const btn = e.target.closest('.outcome-btn');
+$('logList').addEventListener('click', e => {
+  const btn = e.target.closest('.o-btn');
   if (!btn) return;
-  const { id, outcome } = btn.dataset;
-  const trades = getTrades().map(t => (t.id === id ? { ...t, outcome } : t));
-  saveTrades(trades);
+  const next = getTrades().map(t => (t.id === btn.dataset.id ? { ...t, outcome: btn.dataset.o } : t));
+  localStorage.setItem(LOG_KEY, JSON.stringify(next));
   renderTrades();
 });
 
-els.clearLogBtn.addEventListener('click', () => {
-  localStorage.removeItem(STORAGE_KEY);
+$('clearLogBtn').addEventListener('click', () => {
+  localStorage.removeItem(LOG_KEY);
   renderTrades();
 });
 
-els.copyBtn.addEventListener('click', () => {
-  const ticket = [
-    `EDGECALC v1.1 [${mode.toUpperCase()}]`,
-    `Size: ${els.primaryOutput.textContent}`,
-    `Risk: ${els.riskAmount.textContent} (${els.riskPercent.value}%)`,
-    `Reward: ${els.rewardAmount.textContent} (1:${els.rrRatio.value})`,
-    `FX Rate: ₦${els.fxRate.value}/USDT`,
-    `DD Buffer: ${els.maxLosses.textContent}`,
-    `Status: ${els.riskStatus.textContent}`
+$('copyBtn').addEventListener('click', () => {
+  const txt = [
+    `EDGECALC v1.2 [${activeTab.toUpperCase()}]`,
+    `Output: ${$('primaryOutput').textContent}`,
+    `Risk: ${$('riskOut').textContent}`,
+    `Reward: ${$('rewardOut').textContent}`,
+    `DD Buffer: ${$('ddOut').textContent}`,
+    `Status: ${$('statusOut').textContent}`,
   ].join('\n');
-
-  navigator.clipboard.writeText(ticket).then(() => {
-    const oldText = els.copyBtn.textContent;
-    els.copyBtn.textContent = 'COPIED';
-    setTimeout(() => { els.copyBtn.textContent = oldText; }, 1500);
-  });
+  navigator.clipboard?.writeText(txt);
+  const prev = $('copyBtn').textContent;
+  $('copyBtn').textContent = 'COPIED';
+  setTimeout(() => { $('copyBtn').textContent = prev; }, 1400);
 });
 
-const savedFx = localStorage.getItem(FX_KEY);
-if (savedFx) els.fxRate.value = savedFx;
-
-calculate();
+setTab(pref?.tab || 'forex');
 renderTrades();
+syncLiveFeeds();
+ 
