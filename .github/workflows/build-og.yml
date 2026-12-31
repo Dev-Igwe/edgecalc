@@ -1,0 +1,31 @@
+name: Build OG Image
+
+on:
+  push:
+    paths:
+      - 'og-image.svg'
+      - '.github/workflows/build-og.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install rsvg-convert
+        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
+
+      - name: Convert SVG to 1200x630 PNG
+        run: rsvg-convert -w 1200 -h 630 og-image.svg -o og-image.png
+
+      - name: Commit og-image.png
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add og-image.png
+          git diff --cached --quiet || (git commit -m "chore: generate og-image.png" && git push)
