@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EdgeCalc — Risk & Position Sizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#050505',
+            surface: '#0F0F0F',
+            border: '#262626',
+            accent: '#10B981',
+            gold: '#D4AF37',
+          },
+          fontFamily: {
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { border-radius: 0px !important; }
+    body { background-color: #050505; color: #F5F5F5; -webkit-tap-highlight-color: transparent; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased flex flex-col items-center px-4 py-8">
+
+  <main class="w-full max-w-md space-y-6">
+    <!-- Header -->
+    <header class="border-b border-border pb-4 flex items-end justify-between">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight uppercase text-white">EdgeCalc</h1>
+        <p class="text-xs text-neutral-400 font-mono mt-1">POSITION SIZE & DRAWDOWN GUARD</p>
+      </div>
+      <span class="text-[10px] font-mono uppercase tracking-widest border border-accent/40 text-accent px-2 py-0.5">
+        v1.0
+      </span>
+    </header>
+
+    <!-- Mode Switcher -->
+    <div class="grid grid-cols-2 border border-border bg-surface">
+      <button id="modeForex" class="py-2.5 text-xs font-mono uppercase tracking-wider bg-white text-black font-bold transition">
+        Forex / Gold
+      </button>
+      <button id="modeCrypto" class="py-2.5 text-xs font-mono uppercase tracking-wider text-neutral-400 hover:text-white transition">
+        Crypto / Stocks
+      </button>
+    </div>
+
+    <!-- Inputs -->
+    <section class="bg-surface border border-border p-4 space-y-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[10px] font-mono uppercase text-neutral-400 mb-1">Account Balance ($)</label>
+          <input id="balance" type="number" value="10000" step="any"
+            class="w-full bg-obsidian border border-border px-3 py-2.5 text-sm font-mono text-white focus:border-accent focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-mono uppercase text-neutral-400 mb-1">Risk (%)</label>
+          <input id="riskPercent" type="number" value="1" step="0.1"
+            class="w-full bg-obsidian border border-border px-3 py-2.5 text-sm font-mono text-white focus:border-accent focus:outline-none" />
+        </div>
+      </div>
+
+      <!-- Forex Specific -->
+      <div id="forexFields" class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[10px] font-mono uppercase text-neutral-400 mb-1">Stop Loss (Pips)</label>
+          <input id="slPips" type="number" value="15" step="any"
+            class="w-full bg-obsidian border border-border px-3 py-2.5 text-sm font-mono text-white focus:border-accent focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-mono uppercase text-neutral-400 mb-1">Pip Value / Lot ($)</label>
+          <select id="pipValue"
+            class="w-full bg-obsidian border border-border px-3 py-2.5 text-sm font-mono text-white focus:border-accent focus:outline-none">
+            <option value="10">USD Pairs / XAU ($10)</option>
+            <option value="1">Micro / Indices ($1)</option>
+            <option value="6.5">JPY Pairs (~$6.50)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Crypto/Stock Specific -->
+      <div id="cryptoFields" class="hidden grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[10px] font-mono uppercase text-neutral-400 mb-1">Entry Price ($)</label>
+          <input id="entryPrice" type="number" value="100" step="any"
+            class="w-full bg-obsidian border border-border px-3 py-2.5 text-sm font-mono text-white focus:border-accent focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-mono uppercase text-neutral-400 mb-1">Stop Loss Price ($)</label>
+          <input id="slPrice" type="number" value="95" step="any"
+            class="w-full bg-obsidian border border-border px-3 py-2.5 text-sm font-mono text-white focus:border-accent focus:outline-none" />
+        </div>
+      </div>
+
+      <!-- Prop Firm Guard -->
+      <div class="border-t border-border pt-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[10px] font-mono uppercase text-neutral-400 mb-1">Daily DD Limit (%)</label>
+            <input id="dailyDdLimit" type="number" value="5" step="0.5"
+              class="w-full bg-obsidian border border-border px-3 py-2 text-sm font-mono text-white focus:border-gold focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-mono uppercase text-neutral-400 mb-1">Target R:R (1:X)</label>
+            <input id="rrRatio" type="number" value="3" step="0.5"
+              class="w-full bg-obsidian border border-border px-3 py-2 text-sm font-mono text-white focus:border-accent focus:outline-none" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section class="border border-accent/60 bg-surface p-4 space-y-4">
+      <div class="flex justify-between items-baseline border-b border-border pb-3">
+        <span class="text-xs font-mono uppercase text-neutral-400" id="primaryLabel">Recommended Lot Size</span>
+        <span class="text-3xl font-mono font-bold text-accent" id="primaryOutput">0.67</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4 text-xs font-mono">
+        <div>
+          <p class="text-neutral-500 uppercase text-[10px]">Dollar Risk</p>
+          <p class="text-white text-base mt-0.5" id="riskAmount">$100.00</p>
+        </div>
+        <div>
+          <p class="text-neutral-500 uppercase text-[10px]">Potential Reward</p>
+          <p class="text-gold text-base mt-0.5" id="rewardAmount">$300.00</p>
+        </div>
+        <div>
+          <p class="text-neutral-500 uppercase text-[10px]">Max Losses Before Daily DD</p>
+          <p class="text-white text-base mt-0.5" id="maxLosses">5 trades</p>
+        </div>
+        <div>
+          <p class="text-neutral-500 uppercase text-[10px]">Risk Status</p>
+          <p class="text-accent text-base mt-0.5 uppercase" id="riskStatus">SAFE</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Copy Summary Button -->
+    <button id="copyBtn"
+      class="w-full border border-white bg-white text-black font-mono text-xs uppercase font-bold py-3 tracking-widest hover:bg-neutral-200 active:scale-[0.99] transition">
+      Copy Trade Ticket
+    </button>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
